@@ -103,7 +103,7 @@ export function Footer() {
                                 </a>
                             </div>
 
-                            <p className="max-w-[240px] text-[13px] leading-relaxed text-footer-muted">
+                            <p className="max-w-60 text-[13px] leading-relaxed text-footer-muted">
                                 House 24, Road 7, Dhanmondi
                                 <br />
                                 Dhaka 1205
