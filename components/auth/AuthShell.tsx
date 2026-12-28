@@ -73,7 +73,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
                 </header>
 
                 <main className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8 lg:px-12">
-                    <div className="w-full max-w-[440px]">{children}</div>
+                    <div className="w-full max-w-110">{children}</div>
                 </main>
 
                 <footer className="px-5 pb-6 text-center text-[12.5px] text-muted-foreground sm:px-8 lg:px-12 lg:pb-8 lg:text-left">Protected patient &amp; staff access. Fictional demonstration data only.</footer>

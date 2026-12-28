@@ -138,6 +138,7 @@ export const baseApi = createApi({
     baseQuery: baseQueryWithReauth,
     tagTypes: [
         "User",
+        "Patient",
         "AuditLog",
         "DiagnosticTest",
         "LabOrder",

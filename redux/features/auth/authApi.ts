@@ -1,13 +1,8 @@
 import { baseApi } from "../../api/baseApi";
+import type { CommonResponse } from "../../api/types";
 import type { TUser } from "./authSlice";
 
-// Standard API response wrapper matching backend sendResponse format
-export type CommonResponse<T = null> = {
-    statusCode?: number;
-    success: boolean;
-    message: string;
-    data: T;
-};
+export type { CommonResponse };
 
 // Authentication response payload (User + Access Token)
 export type TAuthResponseData = {
