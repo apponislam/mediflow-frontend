@@ -17,7 +17,7 @@ const BRANCH_ITEMS = [
 ];
 
 const ACCOUNT_LINKS = [
-    { label: "Patient sign in", href: "/login" },
+    { label: "Patient sign in", href: "/auth/login" },
     { label: "Staff portal", href: "/dashboard" },
     { label: "All branches", href: "/branches" },
     { label: "Patient rights", href: "/patient-rights" },
@@ -91,15 +91,15 @@ export function Footer() {
                         <h3 className="text-xs font-medium tracking-[0.06em] text-footer-muted uppercase">Contact</h3>
                         <div className="mt-5 space-y-4 text-[15px]">
                             <div>
-                                <a href="tel:+8801700000000" className="font-medium tabular-nums text-footer-foreground transition-colors hover:text-white">
-                                    +880 1700-000000
+                                <a href="tel:+8801722779803" className="font-medium tabular-nums text-footer-foreground transition-colors hover:text-white">
+                                    +8801722779803
                                 </a>
                                 <p className="mt-0.5 text-[13px] text-footer-muted">24/7 patient helpline</p>
                             </div>
 
                             <div>
-                                <a href="mailto:care@mediflow.example" className="text-footer-link transition-colors hover:text-footer-foreground">
-                                    care@mediflow.example
+                                <a href="mailto:mediflow@apponislam.com" className="text-footer-link transition-colors hover:text-footer-foreground">
+                                    mediflow@apponislam.com
                                 </a>
                             </div>
 

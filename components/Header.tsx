@@ -125,7 +125,7 @@ export function Header() {
 
                     {/* Right actions */}
                     <div className="flex items-center gap-5">
-                        <Link href="/login" className="hidden text-[14px] font-medium tracking-[-0.01em] text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:inline-flex">
+                        <Link href="/auth/login" className="hidden text-[14px] font-medium tracking-[-0.01em] text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:inline-flex">
                             Sign in
                         </Link>
 
@@ -167,14 +167,14 @@ export function Header() {
                             <Link href="/appointments/book" onClick={closeMenu} className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-brand-hover">
                                 Book visit
                             </Link>
-                            <Link href="/login" onClick={closeMenu} className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-border px-6 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+                            <Link href="/auth/login" onClick={closeMenu} className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-border px-6 text-sm font-medium text-foreground transition-colors hover:bg-muted">
                                 Sign in
                             </Link>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-xs text-muted-foreground">
-                            <a href="tel:+8801700000000" className="font-medium tabular-nums text-foreground transition-colors hover:text-primary">
-                                +880 1700-000000
+                            <a href="tel:+8801722779803" className="font-medium tabular-nums text-foreground transition-colors hover:text-primary">
+                                +8801722779803
                             </a>
                             <span>Daily, 7:00 AM – 10:00 PM</span>
                         </div>
