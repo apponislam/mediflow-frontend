@@ -1,20 +1,26 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useAppSelector } from "@/redux/hooks";
 import { currentUser, type TUser, type UserRole } from "@/redux/features/auth/authSlice";
 import { useGetAppointmentsQuery } from "@/redux/features/appointment/appointmentApi";
-import { useGetAuditLogsQuery } from "@/redux/features/auditLog/auditLogApi";
-import { useGetFinancialSummaryQuery, useGetInvoicesQuery } from "@/redux/features/billing/billingApi";
 import { useGetBranchesQuery } from "@/redux/features/branch/branchApi";
+import {
+    useGetDashboardOverviewQuery,
+    type TDashboardBranchBreakdown,
+} from "@/redux/features/dashboard/dashboardApi";
 import { useGetDiagnosticTestsQuery, useGetMyReportsQuery } from "@/redux/features/diagnostic/diagnosticApi";
 import { useGetDoctorsQuery } from "@/redux/features/doctor/doctorApi";
 import { useGetMyNotificationsQuery } from "@/redux/features/notification/notificationApi";
 import { useGetPatientsQuery } from "@/redux/features/patient/patientApi";
 import { useGetMyQueueStatusQuery } from "@/redux/features/queue/queueApi";
+import { FormAlert } from "@/components/auth/FormAlert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDisplayFirstName } from "@/lib/formatName";
+import { DataTable, type DataColumn } from "./shared/DataTable";
+import { formatCurrency, formatDateTime, formatLabel, getTodayIso } from "./shared/format";
 import { ROLE_LABELS } from "./nav-config";
 
 type KpiCardProps = {
@@ -37,7 +43,7 @@ function KpiCard({ label, value, hint, loading }: KpiCardProps) {
             {loading ? (
                 <Skeleton className="mt-3 h-8 w-20 rounded-md" />
             ) : (
-                <p className="mt-2.5 text-3xl leading-none font-medium tracking-[-0.03em] tabular-nums text-foreground">
+                <p className="mt-2.5 text-2xl leading-none font-medium tracking-[-0.03em] tabular-nums text-foreground sm:text-3xl">
                     {value}
                 </p>
             )}
@@ -114,6 +120,323 @@ function OverviewHeader({ user, subtitle }: { user: TUser; subtitle: string }) {
                 </div>
             )}
         </header>
+    );
+}
+
+function ManagementOverview({ user }: { user: TUser }) {
+    const isAdmin = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+    const [branchId, setBranchId] = useState("");
+    const [date, setDate] = useState(getTodayIso());
+
+    const { data: branchesData } = useGetBranchesQuery();
+    const branches = branchesData?.data ?? [];
+
+    const { data, isLoading, isError } = useGetDashboardOverviewQuery({
+        ...(branchId ? { branchId } : {}),
+        ...(date ? { date } : {}),
+    });
+
+    const overview = data?.data;
+    const branchRows = overview?.branchBreakdown ?? [];
+    const recentLogs = overview?.recentAuditLogs ?? [];
+
+    const branchColumns: DataColumn<TDashboardBranchBreakdown>[] = [
+        {
+            key: "branch",
+            header: "Branch",
+            cell: (row) => (
+                <div>
+                    <p className="font-medium text-foreground">{row.name}</p>
+                    <p className="font-mono text-[11.5px] text-muted-foreground">{row.code}</p>
+                </div>
+            ),
+        },
+        {
+            key: "appointmentsToday",
+            header: "Appointments",
+            cell: (row) => <span className="tabular-nums">{row.appointmentsToday}</span>,
+        },
+        {
+            key: "pendingLabOrders",
+            header: "Pending labs",
+            cell: (row) => <span className="tabular-nums">{row.pendingLabOrders}</span>,
+        },
+        {
+            key: "revenueToday",
+            header: "Revenue",
+            cell: (row) => (
+                <span className="font-medium tabular-nums text-success">
+                    {formatCurrency(row.revenueToday)}
+                </span>
+            ),
+        },
+        {
+            key: "outstandingBalance",
+            header: "Outstanding",
+            className: "text-right",
+            cell: (row) => (
+                <span className="tabular-nums text-foreground">
+                    {formatCurrency(row.outstandingBalance)}
+                </span>
+            ),
+        },
+    ];
+
+    return (
+        <div className="space-y-8">
+            <OverviewHeader
+                user={user}
+                subtitle={
+                    isAdmin
+                        ? "Live daily operations, branch-wise performance, diagnostics, finances, and audit activity."
+                        : "Live billing summaries, revenue, outstanding balances, and branch-wise operational metrics."
+                }
+            />
+
+            {/* Branch & Date filters */}
+            <div className="flex flex-wrap items-center gap-3">
+                {isAdmin && (
+                    <select
+                        value={branchId}
+                        onChange={(e) => setBranchId(e.target.value)}
+                        aria-label="Filter overview by branch"
+                        className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                    >
+                        <option value="">All branches</option>
+                        {branches.map((branch) => (
+                            <option key={branch.id} value={branch.id}>
+                                {branch.name}
+                            </option>
+                        ))}
+                    </select>
+                )}
+                <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    aria-label="Overview date"
+                    className="h-10 rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                />
+                {overview?.date && (
+                    <span className="text-[12.5px] tabular-nums text-muted-foreground">
+                        Showing metrics for {overview.date}
+                    </span>
+                )}
+            </div>
+
+            {isError && (
+                <FormAlert variant="error">
+                    Could not load dashboard overview from the server.
+                </FormAlert>
+            )}
+
+            {/* Today's operations */}
+            <section className="space-y-3">
+                <h2 className="text-xs font-medium tracking-[0.07em] text-muted-foreground uppercase">
+                    Daily operations
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <KpiCard
+                        label="Appointments"
+                        value={overview?.today.appointments ?? 0}
+                        hint="Scheduled (excluding cancelled)"
+                        loading={isLoading}
+                    />
+                    <KpiCard
+                        label="Active queue"
+                        value={overview?.today.activeQueue ?? 0}
+                        hint="Waiting, called, or in chamber"
+                        loading={isLoading}
+                    />
+                    <KpiCard
+                        label="Lab orders"
+                        value={`${overview?.today.pendingLabOrders ?? 0} pending`}
+                        hint={`${overview?.today.readyLabOrders ?? 0} ready · ${overview?.today.pendingReports ?? 0} awaiting approval`}
+                        loading={isLoading}
+                    />
+                    <KpiCard
+                        label="Revenue today"
+                        value={formatCurrency(overview?.today.revenueToday)}
+                        hint={`${overview?.today.pendingRefunds ?? 0} pending refund(s)`}
+                        loading={isLoading}
+                    />
+                </div>
+            </section>
+
+            {/* Finance summary */}
+            <section className="space-y-3">
+                <h2 className="text-xs font-medium tracking-[0.07em] text-muted-foreground uppercase">
+                    Financial summary
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <KpiCard
+                        label="Total collected"
+                        value={formatCurrency(overview?.finance.totalCollected)}
+                        loading={isLoading}
+                    />
+                    <KpiCard
+                        label="Total refunded"
+                        value={formatCurrency(overview?.finance.totalRefunded)}
+                        loading={isLoading}
+                    />
+                    <KpiCard
+                        label="Net revenue"
+                        value={formatCurrency(overview?.finance.netRevenue)}
+                        loading={isLoading}
+                    />
+                    <KpiCard
+                        label="Outstanding balance"
+                        value={formatCurrency(overview?.finance.outstandingBalance)}
+                        hint="Unpaid & partial invoices"
+                        loading={isLoading}
+                    />
+                </div>
+            </section>
+
+            {/* Network totals */}
+            <section className="space-y-3">
+                <h2 className="text-xs font-medium tracking-[0.07em] text-muted-foreground uppercase">
+                    Network totals
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    <KpiCard label="Branches" value={overview?.totals.activeBranches ?? 0} loading={isLoading} />
+                    <KpiCard label="Doctors" value={overview?.totals.doctors ?? 0} loading={isLoading} />
+                    <KpiCard label="Patients" value={overview?.totals.patients ?? 0} loading={isLoading} />
+                    <KpiCard label="Staff" value={overview?.totals.staff ?? 0} loading={isLoading} />
+                    <KpiCard label="Audit events" value={overview?.totals.auditEvents ?? 0} loading={isLoading} />
+                </div>
+            </section>
+
+            {/* Branch-wise breakdown */}
+            <section className="space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-xs font-medium tracking-[0.07em] text-muted-foreground uppercase">
+                        Branch-wise performance
+                    </h2>
+                    <Link
+                        href="/dashboard/branches"
+                        className="text-[13px] font-medium text-primary hover:text-brand-hover"
+                    >
+                        Manage branches
+                    </Link>
+                </div>
+                <DataTable
+                    columns={branchColumns}
+                    data={branchRows}
+                    rowKey={(row) => row.branchId}
+                    loading={isLoading}
+                    skeletonRows={3}
+                    emptyMessage="No active branch metrics available."
+                />
+            </section>
+
+            {/* Recent audit activity (admin only) */}
+            {isAdmin && (
+                <section className="rounded-2xl border border-border bg-card">
+                    <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
+                        <div>
+                            <h2 className="text-[15px] font-medium text-foreground">
+                                Recent audit activity
+                            </h2>
+                            <p className="text-[12.5px] text-muted-foreground">
+                                Latest recorded actions across branches
+                            </p>
+                        </div>
+                        <Link
+                            href="/dashboard/audit-logs"
+                            className="text-[13px] font-medium text-primary hover:text-brand-hover"
+                        >
+                            View all
+                        </Link>
+                    </div>
+
+                    {isLoading ? (
+                        <div className="space-y-3 p-5">
+                            {Array.from({ length: 4 }).map((_, index) => (
+                                <Skeleton key={index} className="h-10 w-full rounded-lg" />
+                            ))}
+                        </div>
+                    ) : recentLogs.length === 0 ? (
+                        <p className="px-5 py-8 text-center text-[13.5px] text-muted-foreground">
+                            No audit events recorded yet.
+                        </p>
+                    ) : (
+                        <ul className="divide-y divide-border">
+                            {recentLogs.map((log) => (
+                                <li
+                                    key={log.id}
+                                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-[13.5px]"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium text-foreground">
+                                            {formatLabel(log.action)} · {log.entity}
+                                        </p>
+                                        <p className="truncate text-[12.5px] text-muted-foreground">
+                                            {log.user?.name || "System"}
+                                            {log.branch?.name ? ` · ${log.branch.name}` : ""}
+                                            {log.reason ? ` — ${log.reason}` : ""}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
+                                        {formatDateTime(log.createdAt)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+            )}
+
+            <QuickActionGrid
+                actions={
+                    isAdmin
+                        ? [
+                              {
+                                  title: "Branches",
+                                  description: "Manage locations and inspect branch summaries.",
+                                  href: "/dashboard/branches",
+                              },
+                              {
+                                  title: "Doctors",
+                                  description: "Manage specialist profiles, schedules, and exceptions.",
+                                  href: "/dashboard/doctors",
+                              },
+                              {
+                                  title: "Billing",
+                                  description: "Track invoices, payments, refunds, and revenue.",
+                                  href: "/dashboard/billing",
+                              },
+                              {
+                                  title: "Audit logs",
+                                  description: "Review immutable records of critical system changes.",
+                                  href: "/dashboard/audit-logs",
+                              },
+                          ]
+                        : [
+                              {
+                                  title: "Billing",
+                                  description: "Review invoices, record payments, and approve refunds.",
+                                  href: "/dashboard/billing",
+                              },
+                              {
+                                  title: "Branches",
+                                  description: "Inspect branch-wise summaries and operational status.",
+                                  href: "/dashboard/branches",
+                              },
+                              {
+                                  title: "Patients",
+                                  description: "Look up patient accounts and billing references.",
+                                  href: "/dashboard/patients",
+                              },
+                              {
+                                  title: "Notifications",
+                                  description: "Check refund approvals and finance alerts.",
+                                  href: "/dashboard/notifications",
+                              },
+                          ]
+                }
+            />
+        </div>
     );
 }
 
@@ -346,217 +669,15 @@ function LabOverview({ user }: { user: TUser }) {
     );
 }
 
-function AccountantOverview({ user }: { user: TUser }) {
-    const { data: invoices, isLoading: invoicesLoading } = useGetInvoicesQuery({ limit: 1 });
-    const { data: branches, isLoading: branchesLoading } = useGetBranchesQuery();
-    const { data: summary, isLoading: summaryLoading } = useGetFinancialSummaryQuery();
-    const { data: notifications, isLoading: notifLoading } = useGetMyNotificationsQuery({
-        unreadOnly: true,
-        limit: 1,
-    });
-
-    const totalRevenue =
-        summary?.data && typeof summary.data === "object" && "totalCollected" in summary.data
-            ? String(summary.data.totalCollected ?? "0")
-            : summaryLoading
-              ? "—"
-              : "0";
-
-    return (
-        <div className="space-y-8">
-            <OverviewHeader
-                user={user}
-                subtitle="Monitor invoices, partial payments, outstanding balances, refunds, and branch-wise financial summaries."
-            />
-
-            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <KpiCard
-                    label="Invoices"
-                    value={invoices?.meta?.total ?? invoices?.data?.length ?? 0}
-                    hint="Total billing records"
-                    loading={invoicesLoading}
-                />
-                <KpiCard
-                    label="Collected"
-                    value={totalRevenue}
-                    hint="Financial summary total"
-                    loading={summaryLoading}
-                />
-                <KpiCard
-                    label="Active branches"
-                    value={branches?.data?.length ?? 0}
-                    hint="Operating locations"
-                    loading={branchesLoading}
-                />
-                <KpiCard
-                    label="Unread alerts"
-                    value={notifications?.meta?.unreadCount ?? 0}
-                    hint="Payment & refund updates"
-                    loading={notifLoading}
-                />
-            </section>
-
-            <QuickActionGrid
-                actions={[
-                    {
-                        title: "Billing",
-                        description: "Review invoices, record payments, and approve refunds.",
-                        href: "/dashboard/billing",
-                    },
-                    {
-                        title: "Branches",
-                        description: "Inspect branch-wise summaries and operational status.",
-                        href: "/dashboard/branches",
-                    },
-                    {
-                        title: "Patients",
-                        description: "Look up patient accounts and billing references.",
-                        href: "/dashboard/patients",
-                    },
-                    {
-                        title: "Notifications",
-                        description: "Check refund approvals and finance alerts.",
-                        href: "/dashboard/notifications",
-                    },
-                ]}
-            />
-        </div>
-    );
-}
-
-function AdminOverview({ user }: { user: TUser }) {
-    const { data: branches, isLoading: branchesLoading } = useGetBranchesQuery();
-    const { data: doctors, isLoading: doctorsLoading } = useGetDoctorsQuery();
-    const { data: patients, isLoading: patientsLoading } = useGetPatientsQuery({ limit: 1 });
-    const { data: auditLogs, isLoading: auditLoading } = useGetAuditLogsQuery({ limit: 5 });
-
-    const recentLogs = auditLogs?.data ?? [];
-
-    return (
-        <div className="space-y-8">
-            <OverviewHeader
-                user={user}
-                subtitle="Monitor branch performance, staff activity, doctors, unified patients, and system audit logs."
-            />
-
-            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <KpiCard
-                    label="Active branches"
-                    value={branches?.data?.length ?? 0}
-                    hint="Multi-branch network"
-                    loading={branchesLoading}
-                />
-                <KpiCard
-                    label="Doctors"
-                    value={doctors?.data?.length ?? 0}
-                    hint="Registered specialists"
-                    loading={doctorsLoading}
-                />
-                <KpiCard
-                    label="Patients"
-                    value={patients?.meta?.total ?? patients?.data?.length ?? 0}
-                    hint="Unified patient profiles"
-                    loading={patientsLoading}
-                />
-                <KpiCard
-                    label="Audit events"
-                    value={auditLogs?.meta?.total ?? recentLogs.length}
-                    hint="Immutable activity log"
-                    loading={auditLoading}
-                />
-            </section>
-
-            <section className="rounded-2xl border border-border bg-card">
-                <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
-                    <div>
-                        <h2 className="text-[15px] font-medium text-foreground">
-                            Recent audit activity
-                        </h2>
-                        <p className="text-[12.5px] text-muted-foreground">
-                            Latest recorded actions across branches
-                        </p>
-                    </div>
-                    <Link
-                        href="/dashboard/audit-logs"
-                        className="text-[13px] font-medium text-primary hover:text-brand-hover"
-                    >
-                        View all
-                    </Link>
-                </div>
-
-                {auditLoading ? (
-                    <div className="space-y-3 p-5">
-                        {Array.from({ length: 4 }).map((_, index) => (
-                            <Skeleton key={index} className="h-10 w-full rounded-lg" />
-                        ))}
-                    </div>
-                ) : recentLogs.length === 0 ? (
-                    <p className="px-5 py-8 text-center text-[13.5px] text-muted-foreground">
-                        No audit events recorded yet.
-                    </p>
-                ) : (
-                    <ul className="divide-y divide-border">
-                        {recentLogs.map((log) => (
-                            <li
-                                key={log.id}
-                                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-[13.5px]"
-                            >
-                                <div className="min-w-0">
-                                    <p className="truncate font-medium text-foreground">
-                                        {log.action.replaceAll("_", " ")} · {log.entity}
-                                    </p>
-                                    <p className="truncate text-[12.5px] text-muted-foreground">
-                                        {log.user?.name || "System"}
-                                        {log.branch?.name ? ` · ${log.branch.name}` : ""}
-                                        {log.reason ? ` — ${log.reason}` : ""}
-                                    </p>
-                                </div>
-                                <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
-                                    {log.createdAt.slice(0, 10)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
-
-            <QuickActionGrid
-                actions={[
-                    {
-                        title: "Branches",
-                        description: "Manage locations and inspect branch summaries.",
-                        href: "/dashboard/branches",
-                    },
-                    {
-                        title: "Doctors",
-                        description: "Manage specialist profiles, schedules, and exceptions.",
-                        href: "/dashboard/doctors",
-                    },
-                    {
-                        title: "Billing",
-                        description: "Track invoices, payments, refunds, and revenue.",
-                        href: "/dashboard/billing",
-                    },
-                    {
-                        title: "Audit logs",
-                        description: "Review immutable records of critical system changes.",
-                        href: "/dashboard/audit-logs",
-                    },
-                ]}
-            />
-        </div>
-    );
-}
-
 const ROLE_VIEWS: Record<UserRole, (props: { user: TUser }) => React.JSX.Element> = {
     PATIENT: PatientOverview,
     DOCTOR: ClinicalOverview,
     RECEPTIONIST: ClinicalOverview,
     LAB_TECHNICIAN: LabOverview,
     LAB_MANAGER: LabOverview,
-    ACCOUNTANT: AccountantOverview,
-    ADMIN: AdminOverview,
-    SUPER_ADMIN: AdminOverview,
+    ACCOUNTANT: ManagementOverview,
+    ADMIN: ManagementOverview,
+    SUPER_ADMIN: ManagementOverview,
 };
 
 export function OverviewContent() {
