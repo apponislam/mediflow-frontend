@@ -18,6 +18,7 @@ import { baseApi } from "@/redux/api/baseApi";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppSidebar } from "./app-sidebar";
 import { ROLE_LABELS } from "./nav-config";
+import { RoleGuard } from "./role-guard";
 
 const emptySubscribe = () => () => {};
 function useIsHydrated() {
@@ -217,7 +218,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                             </button>
                         </div>
                     ) : (
-                        children
+                        <RoleGuard role={activeUser.role}>{children}</RoleGuard>
                     )}
                 </main>
             </div>
