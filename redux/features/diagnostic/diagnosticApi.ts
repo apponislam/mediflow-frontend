@@ -286,6 +286,7 @@ export const {
     useGetMyReportsQuery,
     useCreateLabOrderMutation,
     useGetLabOrderByIdQuery,
+    useLazyGetLabOrderByIdQuery,
     useCreateSampleMutation,
     useUpdateSampleStatusMutation,
     useUpsertDiagnosticReportMutation,

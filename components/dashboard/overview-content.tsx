@@ -14,6 +14,7 @@ import { useGetMyNotificationsQuery } from "@/redux/features/notification/notifi
 import { useGetPatientsQuery } from "@/redux/features/patient/patientApi";
 import { useGetMyQueueStatusQuery } from "@/redux/features/queue/queueApi";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getDisplayFirstName } from "@/lib/formatName";
 import { ROLE_LABELS } from "./nav-config";
 
 type KpiCardProps = {
@@ -78,7 +79,7 @@ function QuickActionGrid({ actions }: { actions: QuickAction[] }) {
 }
 
 function OverviewHeader({ user, subtitle }: { user: TUser; subtitle: string }) {
-    const firstName = user.name.trim().split(/\s+/)[0] || "there";
+    const firstName = getDisplayFirstName(user.name, "there");
     return (
         <header className="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
             <div>

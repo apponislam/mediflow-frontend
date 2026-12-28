@@ -10,6 +10,7 @@ import { currentToken, currentUser, logOut, updateUserState, type TUser, type Us
 import { useGetMeQuery, useLogoutMutation } from "@/redux/features/auth/authApi";
 import { baseApi } from "@/redux/api/baseApi";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getDisplayFirstName } from "@/lib/formatName";
 
 const emptySubscribe = () => () => {};
 function useIsHydrated() {
@@ -121,7 +122,7 @@ function UserMenu({ user, isLoggingOut, onLogout }: { user: TUser; isLoggingOut:
     const [open, setOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
-    const firstName = user.name.trim().split(/\s+/)[0] || "Account";
+    const firstName = getDisplayFirstName(user.name, "Account");
     const initials = getInitials(user.name);
     const roleLabel = ROLE_LABELS[user.role] ?? user.role;
     const links = getAccountLinks(user.role);
@@ -158,7 +159,7 @@ function UserMenu({ user, isLoggingOut, onLogout }: { user: TUser; isLoggingOut:
                 className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13.5px] font-medium text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50", open ? "border-primary/40 bg-accent/60" : "border-border bg-card hover:border-foreground/25 hover:bg-muted/60")}
             >
                 <span className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-accent text-[11.5px] font-semibold tracking-tight text-primary">{initials}</span>
-                <span className="max-w-27.5 truncate">{firstName}</span>
+                <span className="max-w-36 truncate">{firstName}</span>
                 <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform duration-200", open && "rotate-180")} aria-hidden="true" />
             </button>
 
