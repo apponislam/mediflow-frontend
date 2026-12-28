@@ -2,44 +2,49 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { useForgotPasswordMutation } from "@/redux/features/auth/authApi";
+import { parseApiError } from "@/redux/api/getApiErrorMessage";
 import { AuthCardHeader } from "../AuthCardHeader";
 import { FormField } from "../FormField";
 import { AuthSubmitButton } from "../AuthSubmitButton";
 import { FormAlert } from "../FormAlert";
-import { validateEmailOrPhone } from "../validation";
+import { validateEmail } from "../validation";
 
 export function ForgotPasswordForm() {
-  const router = useRouter();
-  const [identifier, setIdentifier] = useState("");
+  const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
+
+  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
+    setSuccessMessage(null);
 
-    const validationError = validateEmailOrPhone(identifier);
+    const validationError = validateEmail(email);
     setError(validationError);
     if (validationError) return;
 
-    setSubmitting(true);
     try {
-      // TODO: Connect to backend POST /api/auth/forgot-password endpoint
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      router.push(
-        `/auth/verify-otp?purpose=reset&email=${encodeURIComponent(
-          identifier.trim()
-        )}`
+      const response = await forgotPassword({
+        email: email.trim().toLowerCase(),
+      }).unwrap();
+      setSuccessMessage(
+        response.message ||
+          "If an account exists with that email, a password reset link has been sent."
       );
-    } catch {
-      setFormError(
-        "Unable to send a verification code right now. Please try again."
+    } catch (err) {
+      const parsed = parseApiError(
+        err,
+        "Unable to send a reset link right now. Please try again."
       );
-    } finally {
-      setSubmitting(false);
+      setFormError(parsed.message);
+      if (parsed.fieldErrors.email) {
+        setError(parsed.fieldErrors.email);
+      }
     }
   };
 
@@ -48,29 +53,32 @@ export function ForgotPasswordForm() {
       <AuthCardHeader
         eyebrow="Account recovery"
         title="Forgot your password?"
-        description="Enter your registered email or phone number and we'll send a 6-digit verification code."
+        description="Enter your registered email address and we'll send you a secure password reset link."
       />
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         {formError && <FormAlert variant="error">{formError}</FormAlert>}
+        {successMessage && (
+          <FormAlert variant="success">{successMessage}</FormAlert>
+        )}
 
         <FormField
-          id="forgot-identifier"
-          name="identifier"
-          label="Email or phone number"
-          type="text"
-          autoComplete="username"
-          placeholder="you@example.com or +880 17..."
-          value={identifier}
+          id="forgot-email"
+          name="email"
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          placeholder="Enter your registered email"
+          value={email}
           error={error}
           onChange={(event) => {
-            setIdentifier(event.target.value);
+            setEmail(event.target.value);
             if (error) setError(null);
           }}
         />
 
-        <AuthSubmitButton loading={submitting} loadingText="Sending code...">
-          Send verification code
+        <AuthSubmitButton loading={isLoading} loadingText="Sending link...">
+          {successMessage ? "Send another link" : "Send reset link"}
         </AuthSubmitButton>
       </form>
 

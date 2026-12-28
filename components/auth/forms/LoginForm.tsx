@@ -2,52 +2,84 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoginMutation } from "@/redux/features/auth/authApi";
+import {
+  redirectPath as selectRedirectPath,
+  setRedirectPath,
+  setUser,
+} from "@/redux/features/auth/authSlice";
+import { parseApiError } from "@/redux/api/getApiErrorMessage";
 import { AuthCardHeader } from "../AuthCardHeader";
 import { FormField } from "../FormField";
 import { PasswordInput } from "../PasswordInput";
 import { AuthSubmitButton } from "../AuthSubmitButton";
 import { FormAlert } from "../FormAlert";
-import { validateEmailOrPhone, validatePassword } from "../validation";
+import { validateEmail, validatePassword } from "../validation";
 
 type FieldErrors = {
-  identifier?: string | null;
+  email?: string | null;
   password?: string | null;
 };
 
 export function LoginForm() {
-  const [identifier, setIdentifier] = useState("");
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const savedRedirect = useAppSelector(selectRedirectPath);
+  const [login, { isLoading }] = useLoginMutation();
+
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-    setStatusMessage(null);
 
     const nextErrors: FieldErrors = {
-      identifier: validateEmailOrPhone(identifier),
-      password: validatePassword(password, 6),
+      email: validateEmail(email),
+      password: validatePassword(password, 1),
     };
     setErrors(nextErrors);
 
-    if (nextErrors.identifier || nextErrors.password) {
+    if (nextErrors.email || nextErrors.password) {
       return;
     }
 
-    setSubmitting(true);
     try {
-      // TODO: Connect to backend POST /api/auth/login endpoint
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      setStatusMessage(
-        "Form validated successfully. Connect your login API to complete sign in."
+      const response = await login({
+        email: email.trim().toLowerCase(),
+        password,
+      }).unwrap();
+
+      dispatch(
+        setUser({
+          user: response.data.user,
+          token: response.data.accessToken,
+        })
       );
-    } catch {
-      setFormError("Unable to sign in right now. Please try again.");
-    } finally {
-      setSubmitting(false);
+
+      const destination =
+        savedRedirect && savedRedirect.startsWith("/") ? savedRedirect : "/";
+      dispatch(setRedirectPath(null));
+      router.push(destination);
+    } catch (error) {
+      const parsed = parseApiError(
+        error,
+        "Unable to sign in right now. Please try again."
+      );
+      setFormError(parsed.message);
+      if (parsed.fieldErrors.email || parsed.fieldErrors.password) {
+        setErrors((prev) => ({
+          ...prev,
+          ...(parsed.fieldErrors.email && { email: parsed.fieldErrors.email }),
+          ...(parsed.fieldErrors.password && {
+            password: parsed.fieldErrors.password,
+          }),
+        }));
+      }
     }
   };
 
@@ -61,21 +93,20 @@ export function LoginForm() {
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         {formError && <FormAlert variant="error">{formError}</FormAlert>}
-        {statusMessage && <FormAlert variant="success">{statusMessage}</FormAlert>}
 
         <FormField
-          id="login-identifier"
-          name="identifier"
-          label="Email or phone number"
-          type="text"
-          autoComplete="username"
-          placeholder="you@example.com or +880 17..."
-          value={identifier}
-          error={errors.identifier}
+          id="login-email"
+          name="email"
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          placeholder="Enter your registered email"
+          value={email}
+          error={errors.email}
           onChange={(event) => {
-            setIdentifier(event.target.value);
-            if (errors.identifier) {
-              setErrors((prev) => ({ ...prev, identifier: null }));
+            setEmail(event.target.value);
+            if (errors.email) {
+              setErrors((prev) => ({ ...prev, email: null }));
             }
           }}
         />
@@ -104,7 +135,7 @@ export function LoginForm() {
           }}
         />
 
-        <AuthSubmitButton loading={submitting} loadingText="Signing in...">
+        <AuthSubmitButton loading={isLoading} loadingText="Signing in...">
           Sign in
         </AuthSubmitButton>
       </form>

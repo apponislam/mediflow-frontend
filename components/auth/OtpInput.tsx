@@ -183,7 +183,7 @@ export function OtpInput({
                 ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/15"
                 : digit
                   ? "border-primary/60 bg-accent/35 focus-visible:border-primary focus-visible:ring-primary/15"
-                  : "border-input focus-visible:border-primary focus-visible:ring-primary/15"
+                  : "border-input hover:border-foreground/30 focus-visible:border-primary focus-visible:ring-primary/15"
             )}
           />
         ))}

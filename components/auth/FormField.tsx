@@ -50,14 +50,14 @@ export function FormField({
             "h-11 w-full rounded-lg border bg-card px-3.5 text-[14.5px] text-foreground placeholder:text-muted-foreground/70 transition-[border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-60",
             error
               ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/15"
-              : "border-input focus-visible:border-primary focus-visible:ring-primary/15",
+              : "border-input hover:border-foreground/30 focus-visible:border-primary focus-visible:ring-primary/15",
             endAdornment ? "pr-11" : "",
             className
           )}
           {...props}
         />
         {endAdornment && (
-          <div className="absolute inset-y-0 right-1 flex items-center">
+          <div className="absolute inset-y-0 right-1.5 flex items-center">
             {endAdornment}
           </div>
         )}

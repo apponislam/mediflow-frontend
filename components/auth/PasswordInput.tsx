@@ -37,9 +37,10 @@ export function PasswordInput({
           <button
             type="button"
             onClick={() => setVisible((prev) => !prev)}
+            title={visible ? "Hide password" : "Show password"}
             aria-label={visible ? "Hide password" : "Show password"}
             aria-pressed={visible}
-            className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             {visible ? (
               <EyeOff className="size-4" aria-hidden="true" />

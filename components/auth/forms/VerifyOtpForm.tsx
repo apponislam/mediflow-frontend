@@ -127,7 +127,7 @@ export function VerifyOtpForm() {
             type="button"
             onClick={() => void handleResend()}
             disabled={resending}
-            className="font-medium text-primary underline underline-offset-4 transition-colors hover:text-brand-hover disabled:opacity-60"
+            className="cursor-pointer font-medium text-primary underline underline-offset-4 transition-colors hover:text-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {resending ? "Sending..." : "Resend code"}
           </button>

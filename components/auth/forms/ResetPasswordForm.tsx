@@ -2,7 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { useResetPasswordMutation } from "@/redux/features/auth/authApi";
+import { parseApiError } from "@/redux/api/getApiErrorMessage";
 import { AuthCardHeader } from "../AuthCardHeader";
 import { PasswordInput } from "../PasswordInput";
 import { AuthSubmitButton } from "../AuthSubmitButton";
@@ -15,12 +18,38 @@ type FieldErrors = {
 };
 
 export function ResetPasswordForm() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token")?.trim() || "";
+  const [resetPassword, { isLoading }] = useResetPasswordMutation();
+
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
+
+  if (!token) {
+    return (
+      <div>
+        <AuthCardHeader
+          eyebrow="Account recovery"
+          title="Reset link missing"
+          description="This password reset link is incomplete or invalid. Request a fresh link to continue."
+        />
+
+        <Link
+          href="/auth/forgot-password"
+          className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-[14px] font-medium text-primary-foreground transition-colors duration-200 hover:bg-brand-hover"
+        >
+          <span>Request a new reset link</span>
+          <ArrowRight
+            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
+      </div>
+    );
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -36,15 +65,21 @@ export function ResetPasswordForm() {
       return;
     }
 
-    setSubmitting(true);
     try {
-      // TODO: Connect to backend POST /api/auth/reset-password endpoint
-      await new Promise((resolve) => setTimeout(resolve, 650));
+      await resetPassword({ token, newPassword: password }).unwrap();
       setCompleted(true);
-    } catch {
-      setFormError("Unable to update your password right now. Please try again.");
-    } finally {
-      setSubmitting(false);
+    } catch (error) {
+      const parsed = parseApiError(
+        error,
+        "Unable to update your password right now. Please try again."
+      );
+      setFormError(parsed.message);
+      if (parsed.fieldErrors.newPassword) {
+        setErrors((prev) => ({
+          ...prev,
+          password: parsed.fieldErrors.newPassword,
+        }));
+      }
     }
   };
 
@@ -92,7 +127,7 @@ export function ResetPasswordForm() {
           name="password"
           label="New password"
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder="Create a new password (min. 8 characters)"
           showStrength
           value={password}
           error={errors.password}
@@ -109,7 +144,7 @@ export function ResetPasswordForm() {
           name="confirmPassword"
           label="Confirm new password"
           autoComplete="new-password"
-          placeholder="Re-enter your new password"
+          placeholder="Confirm your new password"
           value={confirmPassword}
           error={errors.confirmPassword}
           onChange={(event) => {
@@ -120,7 +155,7 @@ export function ResetPasswordForm() {
           }}
         />
 
-        <AuthSubmitButton loading={submitting} loadingText="Updating password...">
+        <AuthSubmitButton loading={isLoading} loadingText="Updating password...">
           Reset password
         </AuthSubmitButton>
       </form>
