@@ -103,7 +103,7 @@ export type TGetDiagnosticTestsParams = {
 };
 
 export type TCreateDiagnosticTestRequest = {
-    code: string;
+    code?: string;
     name: string;
     category?: string;
     sampleType?: string;

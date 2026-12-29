@@ -39,7 +39,6 @@ export function DiagnosticsView() {
     const [createTest, { isLoading: isCreating }] = useCreateDiagnosticTestMutation();
 
     const [modalOpen, setModalOpen] = useState(false);
-    const [code, setCode] = useState("");
     const [name, setName] = useState("");
     const [testCategory, setTestCategory] = useState("");
     const [sampleType, setSampleType] = useState("");
@@ -53,17 +52,19 @@ export function DiagnosticsView() {
         setFormError(null);
         setFeedback(null);
         try {
-            await createTest({
-                code: code.trim().toUpperCase(),
+            const res = await createTest({
                 name: name.trim(),
                 ...(testCategory.trim() ? { category: testCategory.trim() } : {}),
                 ...(sampleType.trim() ? { sampleType: sampleType.trim() } : {}),
                 price: Number(price),
                 turnaroundHours: Number(turnaroundHours),
             }).unwrap();
-            setFeedback(`Added diagnostic test "${name.trim()}".`);
+            setFeedback(
+                res.data?.code
+                    ? `Added diagnostic test "${name.trim()}" (${res.data.code}).`
+                    : `Added diagnostic test "${name.trim()}".`
+            );
             setModalOpen(false);
-            setCode("");
             setName("");
             setTestCategory("");
             setSampleType("");
@@ -189,12 +190,11 @@ export function DiagnosticsView() {
             >
                 <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
                     {formError && <FormAlert variant="error">{formError}</FormAlert>}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField id="test-code" label="Test code" required placeholder="e.g. CBC" value={code} onChange={(e) => setCode(e.target.value)} />
-                        <FormField id="test-cat" label="Category" placeholder="e.g. Hematology" value={testCategory} onChange={(e) => setTestCategory(e.target.value)} />
-                    </div>
                     <FormField id="test-name" label="Test name" required placeholder="Complete Blood Count" value={name} onChange={(e) => setName(e.target.value)} />
-                    <FormField id="test-sample" label="Sample type" placeholder="e.g. Blood (EDTA)" value={sampleType} onChange={(e) => setSampleType(e.target.value)} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <FormField id="test-cat" label="Category" placeholder="e.g. Hematology" value={testCategory} onChange={(e) => setTestCategory(e.target.value)} />
+                        <FormField id="test-sample" label="Sample type" placeholder="e.g. Blood (EDTA)" value={sampleType} onChange={(e) => setSampleType(e.target.value)} />
+                    </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <FormField id="test-price" label="Price (৳)" type="number" required min="1" value={price} onChange={(e) => setPrice(e.target.value)} />
                         <FormField id="test-tat" label="Turnaround (hours)" type="number" required min="1" max="720" value={turnaroundHours} onChange={(e) => setTurnaroundHours(e.target.value)} />

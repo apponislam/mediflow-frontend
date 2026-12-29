@@ -1,30 +1,78 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { useGetBranchesQuery } from "@/redux/features/branch/branchApi";
 import { useGetDoctorsQuery } from "@/redux/features/doctor/doctorApi";
 import {
     useGetLiveQueueQuery,
+    type QueueStatus,
     type TQueueEntry,
 } from "@/redux/features/queue/queueApi";
 import { FormAlert } from "@/components/auth/FormAlert";
+import { FilterBar } from "@/components/dashboard/shared/FilterBar";
 import { DataTable, type DataColumn } from "@/components/dashboard/shared/DataTable";
+import { Pagination } from "@/components/dashboard/shared/Pagination";
+import { paginateArray } from "@/components/dashboard/shared/paginate";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { getTodayIso } from "@/components/dashboard/shared/format";
 
+const QUEUE_STATUS_OPTIONS: QueueStatus[] = [
+    "WAITING",
+    "CALLED",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "SKIPPED",
+    "LEFT_QUEUE",
+];
+
+const QUEUE_PAGE_LIMIT = 20;
+
 export function PublicQueueView() {
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+
     const { data: branchesData } = useGetBranchesQuery();
     const { data: doctorsData } = useGetDoctorsQuery();
     const branches = branchesData?.data ?? [];
     const doctors = doctorsData?.data ?? [];
 
-    const [selectedBranchId, setSelectedBranchId] = useState("");
-    const [selectedDoctorId, setSelectedDoctorId] = useState("");
-    const [date, setDate] = useState(getTodayIso());
+    const branchParam = searchParams.get("branchId") ?? "";
+    const doctorParam = searchParams.get("doctorId") ?? "";
+    const dateParam = searchParams.get("date");
+    const statusParam = searchParams.get("status") ?? "";
+    const searchQuery = searchParams.get("search") ?? "";
+    const rawPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
 
-    const activeBranchId = selectedBranchId || branches[0]?.id || "";
-    const activeDoctorId = selectedDoctorId || doctors[0]?.id || "";
+    const date = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : getTodayIso();
+    const activeBranchId = branchParam || branches[0]?.id || "";
+    const activeDoctorId = doctorParam || doctors[0]?.id || "";
+    const statusFilter = QUEUE_STATUS_OPTIONS.includes(statusParam as QueueStatus)
+        ? (statusParam as QueueStatus)
+        : "";
+
+    const updateQuery = useCallback(
+        (updates: Record<string, string | null>) => {
+            const next = new URLSearchParams(searchParams.toString());
+
+            for (const [key, value] of Object.entries(updates)) {
+                if (!value) {
+                    next.delete(key);
+                } else {
+                    next.set(key, value);
+                }
+            }
+
+            const queryString = next.toString();
+            router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
+                scroll: false,
+            });
+        },
+        [pathname, router, searchParams]
+    );
 
     const { data, isLoading, isFetching, isError, refetch } = useGetLiveQueueQuery(
         { branchId: activeBranchId, doctorId: activeDoctorId, date },
@@ -34,15 +82,28 @@ export function PublicQueueView() {
         }
     );
 
-    const entries: TQueueEntry[] = Array.isArray(data?.data?.entries)
-        ? (data.data.entries as TQueueEntry[])
-        : Array.isArray(data?.data)
-          ? (data.data as TQueueEntry[])
-          : [];
+    const entries: TQueueEntry[] = Array.isArray(data?.data?.entries) ? data.data.entries : [];
 
-    const currentEntry =
-        entries.find((e) => e.status === "IN_PROGRESS" || e.status === "CALLED") ?? null;
-    const waitingCount = entries.filter((e) => e.status === "WAITING").length;
+    const currentServingSerial =
+        data?.data?.currentServingSerial ??
+        entries.find((e) => e.status === "IN_PROGRESS" || e.status === "CALLED")?.serialNumber ??
+        null;
+    const waitingCount =
+        data?.data?.totalWaiting ?? entries.filter((e) => e.status === "WAITING").length;
+
+    const normalizedSearch = searchQuery.trim().replace(/^#/, "").toLowerCase();
+    const filteredEntries = entries.filter((entry) => {
+        if (statusFilter && entry.status !== statusFilter) return false;
+        if (normalizedSearch) {
+            const serialMatch = String(entry.serialNumber).includes(normalizedSearch);
+            const priorityMatch = entry.priority.toLowerCase().includes(normalizedSearch);
+            if (!serialMatch && !priorityMatch) return false;
+        }
+        return true;
+    });
+
+    const paged = paginateArray(filteredEntries, page, QUEUE_PAGE_LIMIT);
+    const hasTableFilters = Boolean(statusFilter || searchQuery.trim());
 
     const columns: DataColumn<TQueueEntry>[] = [
         {
@@ -105,42 +166,99 @@ export function PublicQueueView() {
                 </button>
             </header>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-                <select
-                    value={activeBranchId}
-                    onChange={(e) => setSelectedBranchId(e.target.value)}
-                    aria-label="Select branch"
-                    className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
-                >
-                    {branches.length === 0 && <option value="">No branches</option>}
-                    {branches.map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                            {branch.name}
-                        </option>
-                    ))}
-                </select>
+            <div className="mt-8 space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <select
+                        value={activeBranchId}
+                        onChange={(e) =>
+                            updateQuery({
+                                branchId: e.target.value || null,
+                                page: null,
+                            })
+                        }
+                        aria-label="Select branch"
+                        className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                    >
+                        {branches.length === 0 && <option value="">No branches</option>}
+                        {branches.map((branch) => (
+                            <option key={branch.id} value={branch.id}>
+                                {branch.name}
+                            </option>
+                        ))}
+                    </select>
 
-                <select
-                    value={activeDoctorId}
-                    onChange={(e) => setSelectedDoctorId(e.target.value)}
-                    aria-label="Select doctor"
-                    className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
-                >
-                    {doctors.length === 0 && <option value="">No doctors</option>}
-                    {doctors.map((doctor) => (
-                        <option key={doctor.id} value={doctor.id}>
-                            {doctor.user?.name ?? doctor.specialization} ({doctor.specialization})
-                        </option>
-                    ))}
-                </select>
+                    <select
+                        value={activeDoctorId}
+                        onChange={(e) =>
+                            updateQuery({
+                                doctorId: e.target.value || null,
+                                page: null,
+                            })
+                        }
+                        aria-label="Select doctor"
+                        className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                    >
+                        {doctors.length === 0 && <option value="">No doctors</option>}
+                        {doctors.map((doctor) => (
+                            <option key={doctor.id} value={doctor.id}>
+                                {doctor.user?.name ?? doctor.specialization} ({doctor.specialization})
+                            </option>
+                        ))}
+                    </select>
 
-                <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    aria-label="Queue date"
-                    className="h-10 rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
-                />
+                    <input
+                        type="date"
+                        value={date}
+                        onChange={(e) =>
+                            updateQuery({
+                                date: e.target.value || null,
+                                page: null,
+                            })
+                        }
+                        aria-label="Queue date"
+                        className="h-10 rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                    />
+                </div>
+
+                <FilterBar
+                    search={searchQuery}
+                    onSearchChange={(val) =>
+                        updateQuery({
+                            search: val.trim() ? val : null,
+                            page: null,
+                        })
+                    }
+                    searchPlaceholder="Search by serial # or priority..."
+                >
+                    <select
+                        value={statusFilter}
+                        onChange={(e) =>
+                            updateQuery({
+                                status: e.target.value || null,
+                                page: null,
+                            })
+                        }
+                        aria-label="Filter by status"
+                        className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                    >
+                        <option value="">All statuses</option>
+                        {QUEUE_STATUS_OPTIONS.map((status) => (
+                            <option key={status} value={status}>
+                                {status.replaceAll("_", " ")}
+                            </option>
+                        ))}
+                    </select>
+
+                    {hasTableFilters && (
+                        <button
+                            type="button"
+                            onClick={() => updateQuery({ search: null, status: null, page: null })}
+                            className="h-10 cursor-pointer rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                            Clear
+                        </button>
+                    )}
+                </FilterBar>
             </div>
 
             {isError && (
@@ -153,7 +271,7 @@ export function PublicQueueView() {
                 <div className="rounded-2xl border border-border bg-card p-6">
                     <p className="text-[12.5px] text-muted-foreground">Now serving</p>
                     <p className="mt-2 font-mono text-4xl font-medium tabular-nums text-primary">
-                        {currentEntry ? `#${currentEntry.serialNumber}` : "—"}
+                        {currentServingSerial != null ? `#${currentServingSerial}` : "—"}
                     </p>
                 </div>
                 <div className="rounded-2xl border border-border bg-card p-6">
@@ -170,13 +288,24 @@ export function PublicQueueView() {
                 </div>
             </div>
 
-            <div className="mt-8">
+            <div className="mt-8 space-y-4">
                 <DataTable
                     columns={columns}
-                    data={entries}
+                    data={paged.items}
                     rowKey={(row) => row.id}
                     loading={isLoading}
-                    emptyMessage="No active queue entries for the selected branch, doctor, and date."
+                    emptyMessage={
+                        hasTableFilters
+                            ? "No queue entries match your current filters."
+                            : "No checked-in queue entries for this branch, doctor, and date. Booked appointments appear here after check-in."
+                    }
+                />
+                <Pagination
+                    meta={paged.meta}
+                    page={paged.page}
+                    onPageChange={(nextPage) =>
+                        updateQuery({ page: nextPage > 1 ? String(nextPage) : null })
+                    }
                 />
             </div>
         </div>

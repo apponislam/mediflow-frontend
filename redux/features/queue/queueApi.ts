@@ -12,10 +12,10 @@ export type QueueStatus =
 
 export type TQueueEntry = {
     id: string;
-    appointmentId: string;
-    branchId: string;
-    doctorId: string;
-    queueDate: string;
+    appointmentId?: string;
+    branchId?: string;
+    doctorId?: string;
+    queueDate?: string;
     serialNumber: number;
     status: QueueStatus;
     priority: QueuePriority;
@@ -23,8 +23,32 @@ export type TQueueEntry = {
     calledAt: string | null;
     startedAt: string | null;
     completedAt: string | null;
-    patientName?: string;
-    appointmentCode?: string;
+    patientName?: string | null;
+    appointmentCode?: string | null;
+};
+
+export type TLiveQueueResponse = {
+    doctor: {
+        id: string;
+        name: string;
+        specialization: string;
+        avgConsultMinutes: number;
+    };
+    queueDate: string;
+    currentServingSerial: number | null;
+    totalWaiting: number;
+    entries: TQueueEntry[];
+};
+
+export type TMyQueueStatus = {
+    queueEntryId: string;
+    branch: { id: string; name: string; code: string };
+    doctor: { id: string; name: string };
+    mySerial: number;
+    currentServingSerial: number | null;
+    patientsAhead: number;
+    estimatedWaitMinutes: number;
+    status: QueueStatus;
 };
 
 export type TGetLiveQueueParams = {
@@ -41,7 +65,7 @@ export type TUpdateQueueStatusRequest = {
 export const queueApi = baseApi.injectEndpoints({
     overrideExisting: true,
     endpoints: (builder) => ({
-        getLiveQueue: builder.query<CommonResponse<Record<string, unknown>>, TGetLiveQueueParams>({
+        getLiveQueue: builder.query<CommonResponse<TLiveQueueResponse>, TGetLiveQueueParams>({
             query: ({ branchId, doctorId, date }) => ({
                 url: "/queue/live",
                 method: "GET",
@@ -50,7 +74,7 @@ export const queueApi = baseApi.injectEndpoints({
             providesTags: ["Queue"],
         }),
 
-        getMyQueueStatus: builder.query<CommonResponse<Record<string, unknown> | null>, void>({
+        getMyQueueStatus: builder.query<CommonResponse<TMyQueueStatus | null>, void>({
             query: () => ({
                 url: "/queue/me",
                 method: "GET",

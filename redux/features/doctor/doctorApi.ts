@@ -54,7 +54,16 @@ export type TDoctor = {
 export type TDoctorSlot = {
     startTime: string;
     endTime: string;
+    isBooked: boolean;
+    fee: string;
+    roomNumber: string | null;
+};
+
+export type TDoctorSlotsResponse = {
+    date: string;
     available: boolean;
+    reason?: string;
+    slots: TDoctorSlot[];
 };
 
 export type TGetDoctorsParams = {
@@ -146,7 +155,7 @@ export const doctorApi = baseApi.injectEndpoints({
         }),
 
         getDoctorAvailableSlots: builder.query<
-            CommonResponse<{ slots?: TDoctorSlot[] } & Record<string, unknown>>,
+            CommonResponse<TDoctorSlotsResponse>,
             TGetDoctorSlotsParams
         >({
             query: ({ id, branchId, date }) => ({

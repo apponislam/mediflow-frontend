@@ -64,6 +64,12 @@ export type TAppointment = {
         code: string;
     };
     medicalRecord?: TMedicalRecord | null;
+    queueEntry?: {
+        id: string;
+        serialNumber: number;
+        status: string;
+        priority: QueuePriority;
+    } | null;
 };
 
 export type TBookAppointmentRequest = {

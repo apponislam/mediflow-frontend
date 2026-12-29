@@ -216,36 +216,49 @@ export function DoctorsView() {
                       key: "actions",
                       header: "Actions",
                       className: "text-right",
-                      cell: (row: TDoctor) => (
-                          <div className="flex justify-end gap-2">
-                              {(isAdmin || user?.role === "DOCTOR") && (
-                                  <button
-                                      type="button"
-                                      onClick={() => {
-                                          setFormError(null);
-                                          setSchedBranchId(branches[0]?.id ?? "");
-                                          setScheduleDoctor(row);
-                                      }}
-                                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
-                                  >
-                                      <CalendarPlus className="size-3.5" aria-hidden="true" />
-                                      <span>Schedule</span>
-                                  </button>
-                              )}
-                              <button
-                                  type="button"
-                                  onClick={() => {
-                                      setFormError(null);
-                                      setExcBranchId(branches[0]?.id ?? "");
-                                      setExceptionDoctor(row);
-                                  }}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-[12px] font-medium text-warning hover:opacity-90"
-                              >
-                                  <AlertTriangle className="size-3.5" aria-hidden="true" />
-                                  <span>Exception</span>
-                              </button>
-                          </div>
-                      ),
+                      cell: (row: TDoctor) => {
+                          const isOwnDoctor =
+                              user?.role === "DOCTOR" &&
+                              (row.userId === user.id || row.user?.id === user.id);
+                          const canAddSchedule = isAdmin || isOwnDoctor;
+                          const canAddException =
+                              isAdmin || isOwnDoctor || user?.role === "RECEPTIONIST";
+
+                          if (!canAddSchedule && !canAddException) return null;
+
+                          return (
+                              <div className="flex justify-end gap-2">
+                                  {canAddSchedule && (
+                                      <button
+                                          type="button"
+                                          onClick={() => {
+                                              setFormError(null);
+                                              setSchedBranchId(branches[0]?.id ?? "");
+                                              setScheduleDoctor(row);
+                                          }}
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
+                                      >
+                                          <CalendarPlus className="size-3.5" aria-hidden="true" />
+                                          <span>Schedule</span>
+                                      </button>
+                                  )}
+                                  {canAddException && (
+                                      <button
+                                          type="button"
+                                          onClick={() => {
+                                              setFormError(null);
+                                              setExcBranchId(branches[0]?.id ?? "");
+                                              setExceptionDoctor(row);
+                                          }}
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-[12px] font-medium text-warning hover:opacity-90"
+                                      >
+                                          <AlertTriangle className="size-3.5" aria-hidden="true" />
+                                          <span>Exception</span>
+                                      </button>
+                                  )}
+                              </div>
+                          );
+                      },
                   },
               ]
             : []),

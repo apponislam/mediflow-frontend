@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useAppSelector } from "@/redux/hooks";
 import { currentUser } from "@/redux/features/auth/authSlice";
@@ -12,6 +13,7 @@ import {
     useUpdateAppointmentStatusMutation,
     useUpsertMedicalRecordMutation,
     type AppointmentStatus,
+    type QueuePriority,
     type TAppointment,
 } from "@/redux/features/appointment/appointmentApi";
 import { useGetBranchesQuery } from "@/redux/features/branch/branchApi";
@@ -62,12 +64,16 @@ export function AppointmentsView() {
         user?.role === "SUPER_ADMIN";
 
     const [page, setPage] = useState(1);
+    const [branchFilter, setBranchFilter] = useState("");
+    const [doctorFilter, setDoctorFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatus | "">("");
     const [dateFilter, setDateFilter] = useState("");
 
     const { data, isLoading, isError } = useGetAppointmentsQuery({
         page,
         limit: 15,
+        ...(branchFilter ? { branchId: branchFilter } : {}),
+        ...(doctorFilter ? { doctorId: doctorFilter } : {}),
         ...(statusFilter ? { status: statusFilter } : {}),
         ...(dateFilter ? { date: dateFilter } : {}),
     });
@@ -78,12 +84,17 @@ export function AppointmentsView() {
 
     const [bookAppointment, { isLoading: isBooking }] = useBookAppointmentMutation();
     const [cancelAppointment] = useCancelAppointmentMutation();
-    const [checkInAppointment] = useCheckInAppointmentMutation();
+    const [checkInAppointment, { isLoading: isCheckingIn }] = useCheckInAppointmentMutation();
     const [updateStatus] = useUpdateAppointmentStatusMutation();
     const [upsertRecord, { isLoading: isSavingRecord }] = useUpsertMedicalRecordMutation();
 
     const [feedback, setFeedback] = useState<string | null>(null);
+    const [checkedInQueueUrl, setCheckedInQueueUrl] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
+
+    // Check-in modal state
+    const [checkInAppt, setCheckInAppt] = useState<TAppointment | null>(null);
+    const [checkInPriority, setCheckInPriority] = useState<QueuePriority>("NORMAL");
 
     // Book modal state
     const [bookOpen, setBookOpen] = useState(false);
@@ -147,11 +158,47 @@ export function AppointmentsView() {
     const runAction = async (fn: () => Promise<unknown>, successMsg: string) => {
         setActionError(null);
         setFeedback(null);
+        setCheckedInQueueUrl(null);
         try {
             await fn();
             setFeedback(successMsg);
         } catch (err) {
             setActionError(parseApiError(err, "Action failed.").message);
+        }
+    };
+
+    const handleConfirmCheckIn = async (event: FormEvent) => {
+        event.preventDefault();
+        if (!checkInAppt) return;
+        setFormError(null);
+        setActionError(null);
+        setFeedback(null);
+        setCheckedInQueueUrl(null);
+
+        try {
+            const res = await checkInAppointment({
+                id: checkInAppt.id,
+                data: { priority: checkInPriority },
+            }).unwrap();
+
+            const serial = res.data?.queueEntry?.serialNumber;
+            const dateIso = checkInAppt.appointmentDate.slice(0, 10);
+            const params = new URLSearchParams({
+                branchId: checkInAppt.branchId,
+                doctorId: checkInAppt.doctorId,
+                date: dateIso,
+            });
+
+            setFeedback(
+                serial != null
+                    ? `Checked in ${checkInAppt.appointmentCode} — assigned Queue Serial #${serial}.`
+                    : `Checked in ${checkInAppt.appointmentCode}.`
+            );
+            setCheckedInQueueUrl(`/dashboard/queue?${params.toString()}`);
+            setCheckInAppt(null);
+            setCheckInPriority("NORMAL");
+        } catch (err) {
+            setFormError(parseApiError(err, "Unable to check in patient.").message);
         }
     };
 
@@ -186,9 +233,9 @@ export function AppointmentsView() {
                     <p className="font-mono text-[12.5px] font-medium text-foreground">
                         {row.appointmentCode}
                     </p>
-                    {row.serialNumber && (
+                    {(row.queueEntry?.serialNumber ?? row.serialNumber) != null && (
                         <p className="text-[11.5px] tabular-nums text-primary">
-                            Serial #{row.serialNumber}
+                            Serial #{row.queueEntry?.serialNumber ?? row.serialNumber}
                         </p>
                     )}
                 </div>
@@ -249,12 +296,11 @@ export function AppointmentsView() {
                     {canCheckIn && (row.status === "PENDING" || row.status === "CONFIRMED") && (
                         <button
                             type="button"
-                            onClick={() =>
-                                void runAction(
-                                    () => checkInAppointment({ id: row.id }).unwrap(),
-                                    `Checked in ${row.appointmentCode}.`
-                                )
-                            }
+                            onClick={() => {
+                                setFormError(null);
+                                setCheckInPriority("NORMAL");
+                                setCheckInAppt(row);
+                            }}
                             className="cursor-pointer rounded-lg border border-primary/30 bg-accent px-2.5 py-1 text-[12px] font-medium text-primary hover:opacity-90"
                         >
                             Check in
@@ -344,7 +390,21 @@ export function AppointmentsView() {
                 }
             />
 
-            {feedback && <FormAlert variant="success">{feedback}</FormAlert>}
+            {feedback && (
+                <FormAlert variant="success">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{feedback}</span>
+                        {checkedInQueueUrl && (
+                            <Link
+                                href={checkedInQueueUrl}
+                                className="font-medium underline underline-offset-4 hover:opacity-80"
+                            >
+                                View live queue
+                            </Link>
+                        )}
+                    </div>
+                </FormAlert>
+            )}
             {(actionError || isError) && (
                 <FormAlert variant="error">
                     {actionError || "Could not load appointments."}
@@ -352,6 +412,38 @@ export function AppointmentsView() {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
+                <select
+                    value={branchFilter}
+                    onChange={(e) => {
+                        setBranchFilter(e.target.value);
+                        setPage(1);
+                    }}
+                    aria-label="Filter by branch"
+                    className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                >
+                    <option value="">All branches</option>
+                    {branches.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                            {branch.name}
+                        </option>
+                    ))}
+                </select>
+                <select
+                    value={doctorFilter}
+                    onChange={(e) => {
+                        setDoctorFilter(e.target.value);
+                        setPage(1);
+                    }}
+                    aria-label="Filter by doctor"
+                    className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
+                >
+                    <option value="">All doctors</option>
+                    {doctors.map((doctor) => (
+                        <option key={doctor.id} value={doctor.id}>
+                            {doctor.user?.name ?? doctor.specialization} ({doctor.specialization})
+                        </option>
+                    ))}
+                </select>
                 <select
                     value={statusFilter}
                     onChange={(e) => {
@@ -378,6 +470,21 @@ export function AppointmentsView() {
                     aria-label="Filter by date"
                     className="h-10 rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
                 />
+                {(branchFilter || doctorFilter || statusFilter || dateFilter) && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setBranchFilter("");
+                            setDoctorFilter("");
+                            setStatusFilter("");
+                            setDateFilter("");
+                            setPage(1);
+                        }}
+                        className="h-10 cursor-pointer rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                        Clear
+                    </button>
+                )}
                 {dateFilter && (
                     <button
                         type="button"
@@ -479,7 +586,7 @@ export function AppointmentsView() {
                             <p className="text-[13px] text-muted-foreground">Loading slots...</p>
                         ) : availableSlots.length === 0 ? (
                             <p className="rounded-lg border border-dashed border-border px-3.5 py-3 text-[13px] text-muted-foreground">
-                                No open slots for this doctor and date.
+                                {slotsData?.data?.reason || "No open slots for this doctor and date."}
                             </p>
                         ) : (
                             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -491,7 +598,7 @@ export function AppointmentsView() {
                                         <button
                                             key={`${slot.startTime}-${slot.endTime}`}
                                             type="button"
-                                            disabled={!slot.available}
+                                            disabled={slot.isBooked}
                                             onClick={() =>
                                                 setSelectedSlot({
                                                     startTime: slot.startTime,
@@ -499,7 +606,7 @@ export function AppointmentsView() {
                                                 })
                                             }
                                             className={`h-9 rounded-lg border text-[12.5px] font-medium tabular-nums transition-colors ${
-                                                !slot.available
+                                                slot.isBooked
                                                     ? "cursor-not-allowed border-border bg-muted text-muted-foreground/60 line-through"
                                                     : active
                                                       ? "cursor-pointer border-primary bg-primary text-primary-foreground"
@@ -523,6 +630,43 @@ export function AppointmentsView() {
                     />
                     <AuthSubmitButton loading={isBooking} loadingText="Booking...">
                         Confirm booking
+                    </AuthSubmitButton>
+                </form>
+            </Modal>
+
+            {/* Check-in modal */}
+            <Modal
+                open={Boolean(checkInAppt)}
+                title={checkInAppt ? `Check in · ${checkInAppt.appointmentCode}` : "Check in"}
+                description="Adds the patient to the doctor's live queue with a serial number."
+                onClose={() => setCheckInAppt(null)}
+                maxWidthClass="max-w-md"
+            >
+                <form onSubmit={(e) => void handleConfirmCheckIn(e)} className="space-y-4">
+                    {formError && <FormAlert variant="error">{formError}</FormAlert>}
+                    {checkInAppt && (
+                        <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-[13.5px]">
+                            <p className="font-medium text-foreground">
+                                {checkInAppt.patient?.name ?? "Patient"}
+                            </p>
+                            <p className="mt-0.5 text-muted-foreground tabular-nums">
+                                {formatDate(checkInAppt.appointmentDate)} · {checkInAppt.startTime} –{" "}
+                                {checkInAppt.endTime}
+                            </p>
+                        </div>
+                    )}
+                    <SelectField
+                        id="checkin-priority"
+                        label="Queue priority"
+                        value={checkInPriority}
+                        onChange={(e) => setCheckInPriority(e.target.value as QueuePriority)}
+                    >
+                        <option value="NORMAL">Normal</option>
+                        <option value="FOLLOW_UP">Follow-up</option>
+                        <option value="URGENT">Urgent</option>
+                    </SelectField>
+                    <AuthSubmitButton loading={isCheckingIn} loadingText="Checking in...">
+                        Confirm check-in
                     </AuthSubmitButton>
                 </form>
             </Modal>

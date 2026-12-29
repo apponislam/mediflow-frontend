@@ -47,14 +47,30 @@ function getInitials(name: string): string {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+const APPOINTMENT_ROLES: readonly UserRole[] = [
+    "SUPER_ADMIN",
+    "ADMIN",
+    "DOCTOR",
+    "RECEPTIONIST",
+    "PATIENT",
+];
+
 function getAccountLinks(role: UserRole) {
     const dashboardLabel = role === "PATIENT" ? "My portal" : "Dashboard";
-    return [
-        { label: dashboardLabel, href: "/dashboard", icon: LayoutDashboard },
-        { label: "Appointments", href: "/appointments", icon: CalendarCheck },
-        { label: "Lab reports", href: "/reports", icon: FileText },
-        { label: "Account settings", href: "/settings", icon: Settings },
-    ];
+    const links = [{ label: dashboardLabel, href: "/dashboard", icon: LayoutDashboard }];
+
+    if (APPOINTMENT_ROLES.includes(role)) {
+        links.push({ label: "Appointments", href: "/dashboard/appointments", icon: CalendarCheck });
+    }
+
+    if (role === "PATIENT") {
+        links.push({ label: "Lab reports", href: "/dashboard/reports", icon: FileText });
+    } else if (role !== "ACCOUNTANT") {
+        links.push({ label: "Lab orders", href: "/dashboard/lab-orders", icon: FileText });
+    }
+
+    links.push({ label: "Account settings", href: "/dashboard/settings", icon: Settings });
+    return links;
 }
 
 function isRouteActive(pathname: string, href: string) {
