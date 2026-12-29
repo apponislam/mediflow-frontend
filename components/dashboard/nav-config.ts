@@ -12,6 +12,7 @@ import {
     ShieldCheck,
     Stethoscope,
     TestTube2,
+    UserPlus,
     Users,
 } from "lucide-react";
 import type { UserRole } from "@/redux/features/auth/authSlice";
@@ -148,6 +149,12 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
                 href: "/dashboard/branches",
                 icon: Building2,
                 roles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"],
+            },
+            {
+                label: "Staff",
+                href: "/dashboard/staff",
+                icon: UserPlus,
+                roles: ["SUPER_ADMIN", "ADMIN"],
             },
             {
                 label: "Audit logs",

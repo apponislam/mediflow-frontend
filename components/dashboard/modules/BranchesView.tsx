@@ -34,7 +34,6 @@ export function BranchesView() {
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<TBranch | null>(null);
     const [name, setName] = useState("");
-    const [code, setCode] = useState("");
     const [address, setAddress] = useState("");
     const [phone, setPhone] = useState("");
     const [email, setEmail] = useState("");
@@ -45,7 +44,6 @@ export function BranchesView() {
     const openCreate = () => {
         setEditing(null);
         setName("");
-        setCode("");
         setAddress("");
         setPhone("");
         setEmail("");
@@ -57,7 +55,6 @@ export function BranchesView() {
     const openEdit = (branch: TBranch) => {
         setEditing(branch);
         setName(branch.name);
-        setCode(branch.code);
         setAddress(branch.address);
         setPhone(branch.phone ?? "");
         setEmail(branch.email ?? "");
@@ -85,14 +82,13 @@ export function BranchesView() {
                 }).unwrap();
                 setFeedback(`Updated branch "${name.trim()}".`);
             } else {
-                await createBranch({
+                const res = await createBranch({
                     name: name.trim(),
-                    code: code.trim().toUpperCase(),
                     address: address.trim(),
                     ...(phone.trim() ? { phone: phone.trim() } : {}),
                     ...(email.trim() ? { email: email.trim() } : {}),
                 }).unwrap();
-                setFeedback(`Created branch "${name.trim()}".`);
+                setFeedback(`Created branch "${res.data.name}" (${res.data.code}).`);
             }
             setModalOpen(false);
         } catch (err) {
@@ -216,16 +212,6 @@ export function BranchesView() {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                     />
-                    {!editing && (
-                        <FormField
-                            id="branch-code"
-                            label="Branch code"
-                            required
-                            placeholder="e.g. DHM"
-                            value={code}
-                            onChange={(e) => setCode(e.target.value)}
-                        />
-                    )}
                     <FormField
                         id="branch-address"
                         label="Address"

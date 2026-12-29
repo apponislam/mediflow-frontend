@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ArrowUpRight, LogOut, X } from "lucide-react";
 import { cn } from "cn";
 import type { TUser } from "@/redux/features/auth/authSlice";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +41,24 @@ function BrandMark() {
                 />
             </svg>
         </span>
+    );
+}
+
+function SidebarToggleIcon({ className }: { className?: string }) {
+    return (
+        <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            className={className}
+            aria-hidden="true"
+        >
+            <path
+                d="M3.5 5.5h13M3.5 10h9M3.5 14.5h13"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+            />
+        </svg>
     );
 }
 
@@ -394,7 +412,7 @@ export function AppSidebar({
                             title="Collapse sidebar"
                             className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
-                            <PanelLeftClose className="size-4" aria-hidden="true" />
+                            <SidebarToggleIcon className="size-4.5" />
                         </button>
                     }
                 />
@@ -407,7 +425,7 @@ export function AppSidebar({
                         title="Expand sidebar"
                         className="absolute top-19 -right-3 flex size-6 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
                     >
-                        <PanelLeftOpen className="size-3.5" aria-hidden="true" />
+                        <SidebarToggleIcon className="size-3.5" />
                     </button>
                 )}
             </aside>

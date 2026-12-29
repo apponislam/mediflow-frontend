@@ -15,7 +15,7 @@ export type TBranch = {
 
 export type TCreateBranchRequest = {
     name: string;
-    code: string;
+    code?: string;
     address: string;
     phone?: string;
     email?: string;

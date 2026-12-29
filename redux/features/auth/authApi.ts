@@ -61,6 +61,22 @@ export type TVerifyNewEmailParams = {
     token: string;
 };
 
+export type TStaffRole =
+    | "ADMIN"
+    | "RECEPTIONIST"
+    | "LAB_TECHNICIAN"
+    | "LAB_MANAGER"
+    | "ACCOUNTANT";
+
+export type TCreateStaffRequest = {
+    name: string;
+    email: string;
+    password: string;
+    phone?: string;
+    role: TStaffRole;
+    branchId?: string;
+};
+
 export const authApi = baseApi.injectEndpoints({
     overrideExisting: true,
     endpoints: (builder) => ({
@@ -200,6 +216,16 @@ export const authApi = baseApi.injectEndpoints({
         }),
 
         // === Admin Routes (SUPER_ADMIN / ADMIN) ===
+        createStaff: builder.mutation<CommonResponse<TUser>, TCreateStaffRequest>({
+            query: (body) => ({
+                url: "/auth/staff",
+                method: "POST",
+                body,
+                credentials: "include",
+            }),
+            invalidatesTags: ["User"],
+        }),
+
         deleteUserByAdmin: builder.mutation<CommonResponse<null>, string>({
             query: (userId) => ({
                 url: `/auth/${encodeURIComponent(userId)}`,
@@ -230,5 +256,6 @@ export const {
     useChangePasswordMutation,
     useUpdateEmailMutation,
     useDeleteAccountMutation,
+    useCreateStaffMutation,
     useDeleteUserByAdminMutation,
 } = authApi;
