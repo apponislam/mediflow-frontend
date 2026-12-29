@@ -18,6 +18,8 @@ import { FilterBar } from "../shared/FilterBar";
 import { DataTable, type DataColumn } from "../shared/DataTable";
 import { StatusBadge } from "../shared/StatusBadge";
 import { Modal } from "../shared/Modal";
+import { Pagination } from "../shared/Pagination";
+import { paginateArray } from "../shared/paginate";
 import { formatCurrency } from "../shared/format";
 
 export function DiagnosticsView() {
@@ -29,6 +31,7 @@ export function DiagnosticsView() {
 
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("");
+    const [page, setPage] = useState(1);
     const { data, isLoading, isError } = useGetDiagnosticTestsQuery({
         ...(search.trim() ? { search: search.trim() } : {}),
         ...(category.trim() ? { category: category.trim() } : {}),
@@ -143,26 +146,40 @@ export function DiagnosticsView() {
 
             <FilterBar
                 search={search}
-                onSearchChange={setSearch}
+                onSearchChange={(val) => {
+                    setSearch(val);
+                    setPage(1);
+                }}
                 searchPlaceholder="Search by test name or code..."
             >
                 <input
                     type="text"
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => {
+                        setCategory(e.target.value);
+                        setPage(1);
+                    }}
                     placeholder="Category filter"
                     aria-label="Filter by category"
                     className="h-10 rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground placeholder:text-muted-foreground/70"
                 />
             </FilterBar>
 
-            <DataTable
-                columns={columns}
-                data={data?.data ?? []}
-                rowKey={(row) => row.id}
-                loading={isLoading}
-                emptyMessage="No diagnostic tests found."
-            />
+            {(() => {
+                const paged = paginateArray(data?.data ?? [], page, 20);
+                return (
+                    <>
+                        <DataTable
+                            columns={columns}
+                            data={paged.items}
+                            rowKey={(row) => row.id}
+                            loading={isLoading}
+                            emptyMessage="No diagnostic tests found."
+                        />
+                        <Pagination meta={paged.meta} page={paged.page} onPageChange={setPage} />
+                    </>
+                );
+            })()}
 
             <Modal
                 open={modalOpen}

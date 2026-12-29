@@ -18,6 +18,8 @@ import { PageHeader } from "../shared/PageHeader";
 import { DataTable, type DataColumn } from "../shared/DataTable";
 import { StatusBadge } from "../shared/StatusBadge";
 import { Modal } from "../shared/Modal";
+import { Pagination } from "../shared/Pagination";
+import { paginateArray } from "../shared/paginate";
 import { formatDate } from "../shared/format";
 
 export function BranchesView() {
@@ -25,6 +27,7 @@ export function BranchesView() {
     const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
 
     const [includeInactive, setIncludeInactive] = useState(isAdmin);
+    const [page, setPage] = useState(1);
     const { data, isLoading, isError } = useGetBranchesQuery(
         isAdmin && includeInactive ? { includeInactive: true } : undefined
     );
@@ -165,7 +168,10 @@ export function BranchesView() {
                                 <input
                                     type="checkbox"
                                     checked={includeInactive}
-                                    onChange={(e) => setIncludeInactive(e.target.checked)}
+                                    onChange={(e) => {
+                                        setIncludeInactive(e.target.checked);
+                                        setPage(1);
+                                    }}
                                     className="size-4 rounded accent-primary"
                                 />
                                 <span>Include inactive</span>
@@ -188,13 +194,21 @@ export function BranchesView() {
                 <FormAlert variant="error">Could not load branches from the server.</FormAlert>
             )}
 
-            <DataTable
-                columns={columns}
-                data={data?.data ?? []}
-                rowKey={(row) => row.id}
-                loading={isLoading}
-                emptyMessage="No branches found. Add your first branch to get started."
-            />
+            {(() => {
+                const paged = paginateArray(data?.data ?? [], page, 12);
+                return (
+                    <>
+                        <DataTable
+                            columns={columns}
+                            data={paged.items}
+                            rowKey={(row) => row.id}
+                            loading={isLoading}
+                            emptyMessage="No branches found. Add your first branch to get started."
+                        />
+                        <Pagination meta={paged.meta} page={paged.page} onPageChange={setPage} />
+                    </>
+                );
+            })()}
 
             <Modal
                 open={modalOpen}

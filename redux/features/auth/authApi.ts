@@ -1,6 +1,6 @@
 import { baseApi } from "../../api/baseApi";
 import type { CommonResponse } from "../../api/types";
-import type { TUser } from "./authSlice";
+import type { TUser, UserRole, UserStatus } from "./authSlice";
 
 export type { CommonResponse };
 
@@ -75,6 +75,15 @@ export type TCreateStaffRequest = {
     phone?: string;
     role: TStaffRole;
     branchId?: string;
+};
+
+export type TGetStaffParams = {
+    role?: UserRole;
+    branchId?: string;
+    status?: UserStatus;
+    search?: string;
+    page?: number;
+    limit?: number;
 };
 
 export const authApi = baseApi.injectEndpoints({
@@ -216,6 +225,16 @@ export const authApi = baseApi.injectEndpoints({
         }),
 
         // === Admin Routes (SUPER_ADMIN / ADMIN) ===
+        getStaff: builder.query<CommonResponse<TUser[]>, TGetStaffParams | void>({
+            query: (params) => ({
+                url: "/auth/staff",
+                method: "GET",
+                params: params ?? undefined,
+                credentials: "include",
+            }),
+            providesTags: ["User"],
+        }),
+
         createStaff: builder.mutation<CommonResponse<TUser>, TCreateStaffRequest>({
             query: (body) => ({
                 url: "/auth/staff",
@@ -256,6 +275,8 @@ export const {
     useChangePasswordMutation,
     useUpdateEmailMutation,
     useDeleteAccountMutation,
+    useGetStaffQuery,
+    useLazyGetStaffQuery,
     useCreateStaffMutation,
     useDeleteUserByAdminMutation,
 } = authApi;

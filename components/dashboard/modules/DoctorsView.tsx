@@ -24,6 +24,8 @@ import { FilterBar } from "../shared/FilterBar";
 import { DataTable, type DataColumn } from "../shared/DataTable";
 import { StatusBadge } from "../shared/StatusBadge";
 import { Modal } from "../shared/Modal";
+import { Pagination } from "../shared/Pagination";
+import { paginateArray } from "../shared/paginate";
 import { SelectField } from "../shared/SelectField";
 import { formatCurrency, getTodayIso } from "../shared/format";
 
@@ -44,6 +46,7 @@ export function DoctorsView() {
 
     const [search, setSearch] = useState("");
     const [branchFilter, setBranchFilter] = useState("");
+    const [page, setPage] = useState(1);
     const { data: branchesData } = useGetBranchesQuery();
     const { data, isLoading, isError } = useGetDoctorsQuery({
         ...(search.trim() ? { search: search.trim() } : {}),
@@ -277,12 +280,18 @@ export function DoctorsView() {
 
             <FilterBar
                 search={search}
-                onSearchChange={setSearch}
+                onSearchChange={(val) => {
+                    setSearch(val);
+                    setPage(1);
+                }}
                 searchPlaceholder="Search by doctor or specialization..."
             >
                 <select
                     value={branchFilter}
-                    onChange={(e) => setBranchFilter(e.target.value)}
+                    onChange={(e) => {
+                        setBranchFilter(e.target.value);
+                        setPage(1);
+                    }}
                     aria-label="Filter by branch"
                     className="h-10 cursor-pointer rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground"
                 >
@@ -295,13 +304,21 @@ export function DoctorsView() {
                 </select>
             </FilterBar>
 
-            <DataTable
-                columns={columns}
-                data={data?.data ?? []}
-                rowKey={(row) => row.id}
-                loading={isLoading}
-                emptyMessage="No doctors match your filters."
-            />
+            {(() => {
+                const paged = paginateArray(data?.data ?? [], page, 12);
+                return (
+                    <>
+                        <DataTable
+                            columns={columns}
+                            data={paged.items}
+                            rowKey={(row) => row.id}
+                            loading={isLoading}
+                            emptyMessage="No doctors match your filters."
+                        />
+                        <Pagination meta={paged.meta} page={paged.page} onPageChange={setPage} />
+                    </>
+                );
+            })()}
 
             {/* Add doctor modal */}
             <Modal

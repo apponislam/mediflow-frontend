@@ -5,12 +5,15 @@ import { useGetDiagnosticTestsQuery } from "@/redux/features/diagnostic/diagnost
 import { FormAlert } from "@/components/auth/FormAlert";
 import { FilterBar } from "@/components/dashboard/shared/FilterBar";
 import { DataTable, type DataColumn } from "@/components/dashboard/shared/DataTable";
+import { Pagination } from "@/components/dashboard/shared/Pagination";
+import { paginateArray } from "@/components/dashboard/shared/paginate";
 import { formatCurrency } from "@/components/dashboard/shared/format";
 import type { TDiagnosticTest } from "@/redux/features/diagnostic/diagnosticApi";
 
 export function PublicDiagnosticsView() {
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("");
+    const [page, setPage] = useState(1);
 
     const { data, isLoading, isError } = useGetDiagnosticTestsQuery({
         ...(search.trim() ? { search: search.trim() } : {}),
@@ -85,13 +88,19 @@ export function PublicDiagnosticsView() {
             <div className="mt-8">
                 <FilterBar
                     search={search}
-                    onSearchChange={setSearch}
+                    onSearchChange={(val) => {
+                        setSearch(val);
+                        setPage(1);
+                    }}
                     searchPlaceholder="Search by test name or code..."
                 >
                     <input
                         type="text"
                         value={category}
-                        onChange={(e) => setCategory(e.target.value)}
+                        onChange={(e) => {
+                            setCategory(e.target.value);
+                            setPage(1);
+                        }}
                         placeholder="Category (e.g. Hematology)"
                         aria-label="Filter by category"
                         className="h-10 rounded-lg border border-input bg-card px-3 text-[13.5px] text-foreground placeholder:text-muted-foreground/70"
@@ -105,14 +114,22 @@ export function PublicDiagnosticsView() {
                 </FormAlert>
             )}
 
-            <div className="mt-8">
-                <DataTable
-                    columns={columns}
-                    data={data?.data ?? []}
-                    rowKey={(row) => row.id}
-                    loading={isLoading}
-                    emptyMessage="No diagnostic tests match your search."
-                />
+            <div className="mt-8 space-y-4">
+                {(() => {
+                    const paged = paginateArray(data?.data ?? [], page, 20);
+                    return (
+                        <>
+                            <DataTable
+                                columns={columns}
+                                data={paged.items}
+                                rowKey={(row) => row.id}
+                                loading={isLoading}
+                                emptyMessage="No diagnostic tests match your search."
+                            />
+                            <Pagination meta={paged.meta} page={paged.page} onPageChange={setPage} />
+                        </>
+                    );
+                })()}
             </div>
         </div>
     );

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: ["mediflow.apponislam.top"],
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
